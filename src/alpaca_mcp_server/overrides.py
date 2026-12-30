@@ -44,8 +44,14 @@ async def _post_order(client: httpx.AsyncClient, body: dict) -> dict:
             detail = resp.json()
         except Exception:
             detail = {"raw": resp.text}
+        message = "API rejected the order"
+        if resp.is_server_error:
+            message = (
+                "Alpaca returned a server error. The order MAY have been placed. "
+                "Check open orders before retrying."
+            )
         return _error(
-            "API rejected the order",
+            message,
             http_status=resp.status_code,
             detail=detail,
         )
