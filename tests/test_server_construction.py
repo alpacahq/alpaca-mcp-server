@@ -21,7 +21,7 @@ import pytest
 from fastmcp import FastMCP
 from fastmcp.client import Client
 
-from alpaca_mcp_server.overrides import register_order_tools
+from alpaca_mcp_server.overrides import _post_order, register_order_tools
 from alpaca_mcp_server.readme_docs import (
     DEFAULT_README_MCP_URL,
     README_DOC_TOOL_NAMES,
@@ -763,6 +763,20 @@ async def test_place_option_order_omits_stop_price_when_unset():
         {"symbol": "AAPL250321C00150000", "side": "buy", "qty": "1"},
     )
     assert "stop_price" not in body
+
+
+@pytest.mark.parametrize(
+    ("status", "message"),
+    [(422, "API rejected the order"), (503, "The order MAY have been placed")],
+)
+async def test_post_order_error_message(status: int, message: str):
+    """Only a 4xx proves the order was refused; after a 5xx it may exist."""
+    transport = httpx.MockTransport(lambda _: httpx.Response(status, json={"code": 1}))
+    async with httpx.AsyncClient(transport=transport, base_url="https://example.com") as client:
+        result = await _post_order(client, {"symbol": "AAPL"})
+    assert message in result["error"]["message"]
+    assert result["error"]["http_status"] == status
+    assert result["error"]["detail"] == {"code": 1}
 
 
 async def test_toolset_filtering():
